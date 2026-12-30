@@ -157,6 +157,7 @@ bucket = "{bucket}"
 region = "{region}"
 {insecure_line}access_key_secret = {{ name = "my-s3-creds", key = "accessKey" }}
 secret_key_secret = {{ name = "my-s3-creds", key = "secretKey" }}
+# use_sdk_creds = true   # in place of the two secrets: the pod's cloud identity (e.g. EKS IRSA)
 
 [bootstrap]
 # Cross-compile targets for the workflow binary. Both architectures

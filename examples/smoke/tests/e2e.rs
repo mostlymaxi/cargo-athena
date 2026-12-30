@@ -375,6 +375,21 @@ fn emit_pipeline_artifact_wf() {
     assert_golden("pipeline_artifact_wf.yaml", &run_bin(BIN_ARTIFACT_WF, &[]));
 }
 
+/// `use_sdk_creds`: no S3 block needs a Secret. The two bins cover the
+/// binary tarball, the load/save ports and an `Artifact<T>` return.
+#[test]
+fn sdk_creds_reach_every_s3_block() {
+    let config = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/sdk-creds.toml");
+    for bin in [BIN_PIPELINE, BIN_ARTIFACT] {
+        let yaml = run_bin(bin, &[("ATHENA_CONFIG", config)]);
+        let blocks = yaml.matches(" s3:\n").count();
+        assert!(blocks > 0, "no S3 block in:\n{yaml}");
+        let sdk = yaml.matches(" useSDKCreds: true\n").count();
+        assert_eq!(sdk, blocks, "{yaml}");
+        assert!(!yaml.contains("KeySecret:"), "{yaml}");
+    }
+}
+
 /// `Artifact<T>` fan-out via `.clone()`: one producer feeding two
 /// consumers. Pins that both consumers' `arguments.artifacts.m.from`
 /// point at the same upstream artifact, same idiom as parameter-typed

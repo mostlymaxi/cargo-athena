@@ -433,6 +433,8 @@ argo! {
         pub key: String,
         pub access_key_secret: Option<SecretKeySelector>,
         pub secret_key_secret: Option<SecretKeySelector>,
+        #[serde(rename = "useSDKCreds")]
+        pub use_sdk_creds: bool,
     }
 
     pub struct ArchiveStrategy {
