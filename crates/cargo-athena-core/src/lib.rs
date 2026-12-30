@@ -698,8 +698,11 @@ pub struct S3Repo {
     pub region: String,
     #[serde(default)]
     pub insecure: bool,
-    pub access_key_secret: SecretRef,
-    pub secret_key_secret: SecretRef,
+    pub access_key_secret: Option<SecretRef>,
+    pub secret_key_secret: Option<SecretRef>,
+    /// In place of the two secrets: the pod's own identity (e.g. IRSA).
+    #[serde(default)]
+    pub use_sdk_creds: bool,
 }
 
 #[derive(Debug, Clone, serde::Deserialize)]
@@ -810,7 +813,25 @@ impl AthenaConfig {
             .ok_or_else(|| CONFIG_NOT_FOUND.to_string())?;
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("read {}: {e}", path.display()))?;
-        toml::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))
+        Self::parse(&text).map_err(|e| format!("parse {}: {e}", path.display()))
+    }
+
+    fn parse(text: &str) -> Result<Self, String> {
+        let cfg: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        let s3 = &cfg.artifact_repository.s3;
+        // Argo would ignore the SDK next to keys, and crash on half a pair.
+        match (
+            &s3.access_key_secret,
+            &s3.secret_key_secret,
+            s3.use_sdk_creds,
+        ) {
+            (Some(_), Some(_), false) | (None, None, true) => Ok(cfg),
+            _ => Err(
+                "[artifact_repository.s3] needs either access_key_secret and \
+                 secret_key_secret, or use_sdk_creds = true (not both)"
+                    .to_string(),
+            ),
+        }
     }
 
     fn find_upwards_from(start: &std::path::Path) -> Option<std::path::PathBuf> {
@@ -904,7 +925,7 @@ pub fn is_container_run() -> bool {
 
 /// Resolved S3 coordinates for one artifact (creds are supplied
 /// locally, e.g. via AWS env vars - the CLI uses `object_store`;
-/// the in-cluster path uses the k8s Secret refs).
+/// the in-cluster path uses the k8s Secret refs or the pod identity).
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct S3Ref {
     pub endpoint: String,
@@ -1731,22 +1752,20 @@ fn archive_none() -> api::ArchiveStrategy {
 /// Build an Argo S3 location (artifact-repository creds from `athena.toml`)
 /// for an exact object `key`.
 pub fn s3_loc(s3: &S3Repo, key: &str) -> api::S3Artifact {
+    let selector = |r: &SecretRef| api::SecretKeySelector {
+        name: r.name.clone(),
+        key: r.key.clone(),
+        ..Default::default()
+    };
     api::S3Artifact {
         endpoint: s3.endpoint.clone(),
         bucket: s3.bucket.clone(),
         region: s3.region.clone(),
         insecure: s3.insecure,
         key: key.to_string(),
-        access_key_secret: Some(api::SecretKeySelector {
-            name: s3.access_key_secret.name.clone(),
-            key: s3.access_key_secret.key.clone(),
-            ..Default::default()
-        }),
-        secret_key_secret: Some(api::SecretKeySelector {
-            name: s3.secret_key_secret.name.clone(),
-            key: s3.secret_key_secret.key.clone(),
-            ..Default::default()
-        }),
+        access_key_secret: s3.access_key_secret.as_ref().map(selector),
+        secret_key_secret: s3.secret_key_secret.as_ref().map(selector),
+        use_sdk_creds: s3.use_sdk_creds,
     }
 }
 
@@ -2767,6 +2786,50 @@ mod tests {
         );
         assert_eq!(got, None);
         let _ = std::fs::remove_dir_all(&cwd);
+    }
+
+    // ---- S3 credentials ----------------------------------------------
+
+    const ACCESS: &str = "access_key_secret = { name = 's', key = 'a' }\n";
+    const SECRET: &str = "secret_key_secret = { name = 's', key = 'b' }\n";
+    const SDK: &str = "use_sdk_creds = true\n";
+
+    /// The S3 block emitted for an `athena.toml` with these `creds` lines.
+    fn s3_yaml(creds: &[&str]) -> Result<String, String> {
+        let repo = "[artifact_repository.s3]\nendpoint = 'e'\nbucket = 'b'\n";
+        let cfg = AthenaConfig::parse(&format!("{repo}{}", creds.concat()))?;
+        let loc = super::s3_loc(&cfg.artifact_repository.s3, "k");
+        Ok(serde_norway::to_string(&loc).unwrap())
+    }
+
+    #[test]
+    fn s3_creds_are_a_key_pair_or_the_sdk() {
+        // Argo spells it `useSDKCreds`, not `useSdkCreds`.
+        assert_eq!(
+            s3_yaml(&[SDK]).unwrap(),
+            "endpoint: e\nbucket: b\nkey: k\nuseSDKCreds: true\n"
+        );
+        assert_eq!(
+            s3_yaml(&[ACCESS, SECRET]).unwrap(),
+            "endpoint: e\nbucket: b\nkey: k\n\
+             accessKeySecret:\n  name: s\n  key: a\n\
+             secretKeySecret:\n  name: s\n  key: b\n"
+        );
+    }
+
+    #[test]
+    fn s3_creds_reject_none_half_and_both() {
+        for bad in [
+            &[][..],
+            &[ACCESS],
+            &[SECRET],
+            &[ACCESS, SDK],
+            &[SECRET, SDK],
+            &[ACCESS, SECRET, SDK],
+        ] {
+            let e = s3_yaml(bad).unwrap_err();
+            assert!(e.contains("or use_sdk_creds = true"), "{bad:?}: {e}");
+        }
     }
 
     // ---- fail-loud guards --------------------------------------------

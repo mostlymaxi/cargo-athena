@@ -1,0 +1,5 @@
+[artifact_repository.s3]
+endpoint = "s3.amazonaws.com"
+bucket = "athena-artifacts"
+region = "us-east-1"
+use_sdk_creds = true
