@@ -577,7 +577,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-athena"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-trait",
  "aws-config",
@@ -601,7 +601,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-athena-api"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "serde",
  "serde_norway",
@@ -609,7 +609,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-athena-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "cargo-athena-api",
  "inventory",
@@ -668,7 +668,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-athena-macros"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "cargo-athena-api",
  "deluxe",
