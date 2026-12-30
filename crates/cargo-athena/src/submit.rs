@@ -468,22 +468,7 @@ pub fn submit(a: SubmitArgs) {
     ))
     .unwrap_or_else(|e| die(&format!("could not parse emitted templates ({e})")));
 
-    let ns = a
-        .namespace
-        .clone()
-        .or_else(|| {
-            std::env::var("ARGO_NAMESPACE")
-                .ok()
-                .filter(|s| !s.is_empty())
-        })
-        .or_else(|| {
-            AthenaConfig::try_load()
-                .unwrap_or_else(|e| die(&e))
-                .defaults
-                .namespace
-                .clone()
-        })
-        .unwrap_or_else(|| "default".to_string());
+    let ns = resolve_namespace(a.namespace.clone());
     let sa = a.service_account.clone().unwrap_or_else(|| {
         AthenaConfig::try_load()
             .unwrap_or_else(|e| die(&e))
@@ -681,22 +666,7 @@ pub fn prune(a: PruneArgs) {
         die(&format!("invalid tag {:?} (normalizes to empty)", a.tag));
     }
 
-    let ns = a
-        .namespace
-        .clone()
-        .or_else(|| {
-            std::env::var("ARGO_NAMESPACE")
-                .ok()
-                .filter(|s| !s.is_empty())
-        })
-        .or_else(|| {
-            AthenaConfig::try_load()
-                .unwrap_or_else(|e| die(&e))
-                .defaults
-                .namespace
-                .clone()
-        })
-        .unwrap_or_else(|| "default".to_string());
+    let ns = resolve_namespace(a.namespace.clone());
 
     let cluster = connect_to(a.argo_server.clone(), a.insecure);
     eprintln!("cluster: {} (namespace {ns})", cluster.describe());
@@ -762,4 +732,22 @@ pub fn prune(a: PruneArgs) {
             " + the S3 binary"
         }
     );
+}
+
+/// Resolve the CLI namespace in precedence order.
+fn resolve_namespace(namespace: Option<String>) -> String {
+    namespace
+        .or_else(|| {
+            std::env::var("ARGO_NAMESPACE")
+                .ok()
+                .filter(|s| !s.is_empty())
+        })
+        .or_else(|| {
+            AthenaConfig::try_load()
+                .unwrap_or_else(|e| die(&e))
+                .defaults
+                .namespace
+                .clone()
+        })
+        .unwrap_or_else(|| "default".to_string())
 }
