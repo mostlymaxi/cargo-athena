@@ -543,20 +543,6 @@ pub(crate) fn synth_if(
                 return Err(syn::Error::new_spanned(body, FALLIBLE_RETURN_UNSUPPORTED));
             }
         }
-        let acallees = callee_paths(&anodes, &[]);
-        ctx.synth.push(SynthWf {
-            ident: arm_ident.clone(),
-            argo_name: arm_argo,
-            inputs: captures.clone(),
-            nodes: anodes,
-            callees: acallees,
-            output: match aout {
-                Some(t) if value => SynthOut::Terminal(t),
-                _ => SynthOut::None,
-            },
-            steps: ctx.steps,
-        });
-
         // Gate j = !c0 && … && !c{j-1} && cj  (else arm: just the !c's).
         let mut gate: Option<WhenExpr> = None;
         let conj = |g: &mut Option<WhenExpr>, w: WhenExpr| {
@@ -576,6 +562,23 @@ pub(crate) fn synth_if(
         if let Some(c) = &arms[j].0 {
             conj(&mut gate, cond_to_when(c, &empty_bindings, &cap_inputs)?);
         }
+        // An empty arm has no task; its condition still gates the others.
+        if anodes.is_empty() {
+            continue;
+        }
+        let acallees = callee_paths(&anodes, &[]);
+        ctx.synth.push(SynthWf {
+            ident: arm_ident.clone(),
+            argo_name: arm_argo,
+            inputs: captures.clone(),
+            nodes: anodes,
+            callees: acallees,
+            output: match aout {
+                Some(t) if value => SynthOut::Terminal(t),
+                _ => SynthOut::None,
+            },
+            steps: ctx.steps,
+        });
         let task = format!("arm{j}");
         arm_tasks.push(task.clone());
         wrap_nodes.push(Node {
@@ -587,6 +590,12 @@ pub(crate) fn synth_if(
             fan: None,
             when: gate.as_ref().map(render_when),
         });
+    }
+
+    // Only empty arms: nothing to emit. A value-`if` never gets here, so
+    // no caller uses this name.
+    if wrap_nodes.is_empty() {
+        return Ok(String::new());
     }
 
     let wrap_callees = callee_paths(&wrap_nodes, &[]);

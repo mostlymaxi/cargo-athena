@@ -243,6 +243,32 @@ fn steps_mode_applies_to_if_arms() {
 }
 
 #[workflow]
+fn empty_arms(flag: i64) {
+    if flag > 0 {
+    } else {
+        sink("a".to_string());
+    }
+    if flag > 1 {}
+}
+
+#[test]
+fn empty_if_arm_emits_no_task() {
+    let yaml = emit::<empty_arms>();
+    assert!(
+        !yaml.contains("dag: {}"),
+        "Argo rejects an empty dag:\n{yaml}"
+    );
+    assert!(!yaml.contains("arm0"), "{yaml}");
+    // the empty arm's condition still gates the else
+    assert!(
+        yaml.contains("when: '!(({{inputs.parameters.flag}} > 0))'"),
+        "{yaml}"
+    );
+    // only empty arms: no wrapper
+    assert!(!yaml.contains("-if1"), "{yaml}");
+}
+
+#[workflow]
 fn named() {
     let g = prep("a".to_string());
     prep("b".to_string());
