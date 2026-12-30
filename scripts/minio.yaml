@@ -1,5 +1,19 @@
 # MinIO (artifact repository) pinned to the control-plane node, plus a
 # one-shot Job that creates the bucket. Namespace: argo.
+#
+# MinIO trusts this cluster's ServiceAccount tokens (OIDC), which lets the
+# e2e test `use_sdk_creds`. It reads the issuer's keys anonymously.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: athena-oidc-discovery
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:service-account-issuer-discovery
+subjects:
+  - { apiGroup: rbac.authorization.k8s.io, kind: Group, name: "system:unauthenticated" }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -8,6 +22,7 @@ metadata:
   labels: { app: minio }
 spec:
   replicas: 1
+  strategy: { type: Recreate }
   selector:
     matchLabels: { app: minio }
   template:
@@ -28,6 +43,10 @@ spec:
           env:
             - { name: MINIO_ROOT_USER, value: athena }
             - { name: MINIO_ROOT_PASSWORD, value: athena12345 }
+            - { name: MINIO_IDENTITY_OPENID_CONFIG_URL, value: "https://kubernetes.default.svc.cluster.local/.well-known/openid-configuration" }
+            - { name: MINIO_IDENTITY_OPENID_CLIENT_ID, value: sts.amazonaws.com }
+            - { name: MINIO_IDENTITY_OPENID_ROLE_POLICY, value: readwrite }
+            - { name: SSL_CERT_FILE, value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt }
           ports:
             - { containerPort: 9000 }
             - { containerPort: 9001 }

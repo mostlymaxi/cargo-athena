@@ -56,6 +56,8 @@ for d in workflow-controller argo-server; do
 done
 
 say "MinIO + bucket"
+# A changed minio.yaml replaces the pod and its data: re-run the bucket Job.
+kubectl -n argo delete job minio-mkbucket --ignore-not-found
 kubectl apply -f "$SCRIPT_DIR/minio.yaml"
 
 say "athena-s3 secret"

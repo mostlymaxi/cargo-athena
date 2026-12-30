@@ -296,4 +296,52 @@ PROBE_PHASE=$(argo get -n "$NS" "$PROBE" -o json | jq -r '.status.phase')
 echo "ok: single-arch probe $PROBE Succeeded"
 rm -rf "$STAGE"
 
+say "S3 over OIDC (use_sdk_creds, no Secret)"
+# This cluster issues the token and MinIO is the STS. The podSpecPatch
+# does what the EKS webhook does for an annotated ServiceAccount. MinIO
+# derives the role ARN from its client id. Last phase: it re-applies the
+# templates without keys.
+OIDC_TOML=$(mktemp -t athena-oidc.XXXXXX.toml)
+sed -e '/^access_key_secret/d' -e 's/^secret_key_secret.*/use_sdk_creds = true/' \
+  "$ATHENA_CONFIG" > "$OIDC_TOML"
+( cd "$ROOT" && ATHENA_CONFIG="$OIDC_TOML" cargo run -q -p cargo-athena --bin cargo-athena -- \
+    athena emit --package "$PKG" --bin "$BIN" ) | kubectl apply -n "$NS" -f - >/dev/null
+rm -f "$OIDC_TOML"
+# `read-note` must find the object that this run saves.
+mc rm athena-e2e/athena-artifacts/e2e-note >/dev/null
+OIDCWF=$(argo submit -n "$NS" -o name - <<EOF
+apiVersion: argoproj.io/v1alpha1
+kind: Workflow
+metadata: { generateName: athena-oidc- }
+spec:
+  entrypoint: main
+  podSpecPatch: |
+    volumes:
+      - name: oidc-token
+        projected: { sources: [{ serviceAccountToken: { audience: sts.amazonaws.com, path: token } }] }
+    initContainers:
+      - name: init
+        env: &env
+          - { name: AWS_ROLE_ARN, value: "arn:minio:iam:::role/oxnUw3DAuQF1uggjXGxI2AmW8IA" }
+          - { name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /var/run/athena-oidc/token }
+          - { name: AWS_ENDPOINT_URL_STS, value: "http://minio.$NS.svc.cluster.local:9000" }
+        volumeMounts: &mounts
+          - { name: oidc-token, mountPath: /var/run/athena-oidc }
+    containers:
+      - { name: wait, env: *env, volumeMounts: *mounts }
+  templates:
+    - name: main
+      steps:
+        - - name: save
+            templateRef: { name: $PKG-seed-note-$TAG, template: $PKG-seed-note }
+        - - name: load
+            templateRef: { name: $PKG-read-note-$TAG, template: $PKG-read-note }
+            arguments: { parameters: [{ name: _after, value: '""' }] }
+EOF
+)
+argo wait -n "$NS" "$OIDCWF" >/dev/null 2>&1 || true
+OIDCPHASE=$(argo get -n "$NS" "$OIDCWF" -o json | jq -r '.status.phase')
+[ "$OIDCPHASE" = "Succeeded" ] || { echo "FAIL: OIDC workflow $OIDCWF phase=$OIDCPHASE"; exit 1; }
+echo "ok: binary, save_artifact! and load_artifact! over OIDC ($OIDCWF)"
+
 say "PASS — full e2e green"
