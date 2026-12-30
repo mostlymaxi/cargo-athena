@@ -1,0 +1,596 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-decide-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-decide
+  templates:
+  - name: cargo-athena-example-smoke-decide
+    inputs:
+      parameters:
+      - name: seed
+      artifacts:
+      - name: athena-dist
+        path: /athena/bin
+        s3:
+          endpoint: s3.amazonaws.com
+          bucket: athena-artifacts
+          region: us-east-1
+          key: cargo-athena-example-smoke/0-0-0/smoke-steps-if.tar.gz
+          accessKeySecret:
+            name: athena-s3
+            key: accessKey
+          secretKeySecret:
+            name: athena-s3
+            key: secretKey
+    outputs:
+      parameters:
+      - name: return
+        valueFrom:
+          path: /athena/result
+    container:
+      image: busybox:1.36-musl
+      command:
+      - /bin/sh
+      - -c
+      args:
+      - |
+        set -e
+        case "$(uname -m)" in
+          x86_64) __t=x86_64-unknown-linux-musl ;;
+          aarch64|arm64) __t=aarch64-unknown-linux-musl ;;
+          *) echo "athena: unsupported arch $(uname -m)" >&2; exit 1 ;;
+        esac
+        chmod +x /athena/bin/app-$__t
+        export CARGO_ATHENA_OUTPUT=/athena/result
+        exec /athena/bin/app-$__t "$@"
+      - --
+      - '{{inputs.parameters.seed}}'
+      env:
+      - name: CARGO_ATHENA_TEMPLATE
+        value: cargo-athena-example-smoke-decide
+      volumeMounts:
+      - name: athena-work
+        mountPath: /athena
+    volumes:
+    - name: athena-work
+      emptyDir: {}
+    serviceAccountName: default
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-left-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-left
+  templates:
+  - name: cargo-athena-example-smoke-left
+    inputs:
+      parameters:
+      - name: x
+      artifacts:
+      - name: athena-dist
+        path: /athena/bin
+        s3:
+          endpoint: s3.amazonaws.com
+          bucket: athena-artifacts
+          region: us-east-1
+          key: cargo-athena-example-smoke/0-0-0/smoke-steps-if.tar.gz
+          accessKeySecret:
+            name: athena-s3
+            key: accessKey
+          secretKeySecret:
+            name: athena-s3
+            key: secretKey
+    outputs:
+      parameters:
+      - name: return
+        valueFrom:
+          path: /athena/result
+    container:
+      image: busybox:1.36-musl
+      command:
+      - /bin/sh
+      - -c
+      args:
+      - |
+        set -e
+        case "$(uname -m)" in
+          x86_64) __t=x86_64-unknown-linux-musl ;;
+          aarch64|arm64) __t=aarch64-unknown-linux-musl ;;
+          *) echo "athena: unsupported arch $(uname -m)" >&2; exit 1 ;;
+        esac
+        chmod +x /athena/bin/app-$__t
+        export CARGO_ATHENA_OUTPUT=/athena/result
+        exec /athena/bin/app-$__t "$@"
+      - --
+      - '{{inputs.parameters.x}}'
+      env:
+      - name: CARGO_ATHENA_TEMPLATE
+        value: cargo-athena-example-smoke-left
+      volumeMounts:
+      - name: athena-work
+        mountPath: /athena
+    volumes:
+    - name: athena-work
+      emptyDir: {}
+    serviceAccountName: default
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-note-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-note
+  templates:
+  - name: cargo-athena-example-smoke-note
+    inputs:
+      parameters:
+      - name: msg
+      artifacts:
+      - name: athena-dist
+        path: /athena/bin
+        s3:
+          endpoint: s3.amazonaws.com
+          bucket: athena-artifacts
+          region: us-east-1
+          key: cargo-athena-example-smoke/0-0-0/smoke-steps-if.tar.gz
+          accessKeySecret:
+            name: athena-s3
+            key: accessKey
+          secretKeySecret:
+            name: athena-s3
+            key: secretKey
+    outputs:
+      parameters:
+      - name: return
+        valueFrom:
+          path: /athena/result
+    container:
+      image: busybox:1.36-musl
+      command:
+      - /bin/sh
+      - -c
+      args:
+      - |
+        set -e
+        case "$(uname -m)" in
+          x86_64) __t=x86_64-unknown-linux-musl ;;
+          aarch64|arm64) __t=aarch64-unknown-linux-musl ;;
+          *) echo "athena: unsupported arch $(uname -m)" >&2; exit 1 ;;
+        esac
+        chmod +x /athena/bin/app-$__t
+        export CARGO_ATHENA_OUTPUT=/athena/result
+        exec /athena/bin/app-$__t "$@"
+      - --
+      - '{{inputs.parameters.msg}}'
+      env:
+      - name: CARGO_ATHENA_TEMPLATE
+        value: cargo-athena-example-smoke-note
+      volumeMounts:
+      - name: athena-work
+        mountPath: /athena
+    volumes:
+    - name: athena-work
+      emptyDir: {}
+    serviceAccountName: default
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-pipeline-steps-if-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-pipeline-steps-if
+  templates:
+  - name: cargo-athena-example-smoke-pipeline-steps-if
+    steps:
+    - - name: decide
+        arguments:
+          parameters:
+          - name: seed
+            value: '"hello"'
+        templateRef:
+          name: cargo-athena-example-smoke-decide-0-0-0
+          template: cargo-athena-example-smoke-decide
+    - - name: if0
+        arguments:
+          parameters:
+          - name: cnt
+            value: '{{steps.decide.outputs.parameters.return}}'
+        templateRef:
+          name: cargo-athena-example-smoke-pipeline-steps-if-if0-0-0-0
+          template: cargo-athena-example-smoke-pipeline-steps-if-if0
+    - - name: if1
+        arguments:
+          parameters:
+          - name: cnt
+            value: '{{steps.decide.outputs.parameters.return}}'
+        templateRef:
+          name: cargo-athena-example-smoke-pipeline-steps-if-if1-0-0-0
+          template: cargo-athena-example-smoke-pipeline-steps-if-if1
+    - - name: note
+        arguments:
+          parameters:
+          - name: msg
+            value: '{{steps.if1.outputs.parameters.return}}'
+        templateRef:
+          name: cargo-athena-example-smoke-note-0-0-0
+          template: cargo-athena-example-smoke-note
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-pipeline-steps-if-if0-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-pipeline-steps-if-if0
+  templates:
+  - name: cargo-athena-example-smoke-pipeline-steps-if-if0
+    inputs:
+      parameters:
+      - name: cnt
+    dag:
+      tasks:
+      - name: arm0
+        arguments:
+          parameters:
+          - name: cnt
+            value: '{{inputs.parameters.cnt}}'
+        templateRef:
+          name: cargo-athena-example-smoke-pipeline-steps-if-if0-arm0-0-0-0
+          template: cargo-athena-example-smoke-pipeline-steps-if-if0-arm0
+        when: ({{inputs.parameters.cnt}} > 0)
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-pipeline-steps-if-if0-arm0-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-pipeline-steps-if-if0-arm0
+  templates:
+  - name: cargo-athena-example-smoke-pipeline-steps-if-if0-arm0
+    inputs:
+      parameters:
+      - name: cnt
+    steps:
+    - - name: note
+        arguments:
+          parameters:
+          - name: msg
+            value: '"one"'
+        templateRef:
+          name: cargo-athena-example-smoke-note-0-0-0
+          template: cargo-athena-example-smoke-note
+    - - name: note-2
+        arguments:
+          parameters:
+          - name: msg
+            value: '"two"'
+        templateRef:
+          name: cargo-athena-example-smoke-note-0-0-0
+          template: cargo-athena-example-smoke-note
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-pipeline-steps-if-if1-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-pipeline-steps-if-if1
+  templates:
+  - name: cargo-athena-example-smoke-pipeline-steps-if-if1
+    inputs:
+      parameters:
+      - name: cnt
+    outputs:
+      parameters:
+      - name: return
+        valueFrom:
+          expression: 'tasks[''arm0''].status == ''Succeeded'' ? tasks[''arm0''].outputs.parameters.return : tasks[''arm1''].outputs.parameters.return'
+    dag:
+      tasks:
+      - name: arm0
+        arguments:
+          parameters:
+          - name: cnt
+            value: '{{inputs.parameters.cnt}}'
+        templateRef:
+          name: cargo-athena-example-smoke-pipeline-steps-if-if1-arm0-0-0-0
+          template: cargo-athena-example-smoke-pipeline-steps-if-if1-arm0
+        when: ({{inputs.parameters.cnt}} > 3)
+      - name: arm1
+        arguments:
+          parameters:
+          - name: cnt
+            value: '{{inputs.parameters.cnt}}'
+        templateRef:
+          name: cargo-athena-example-smoke-pipeline-steps-if-if1-arm1-0-0-0
+          template: cargo-athena-example-smoke-pipeline-steps-if-if1-arm1
+        when: '!(({{inputs.parameters.cnt}} > 3))'
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-pipeline-steps-if-if1-arm0-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-pipeline-steps-if-if1-arm0
+  templates:
+  - name: cargo-athena-example-smoke-pipeline-steps-if-if1-arm0
+    inputs:
+      parameters:
+      - name: cnt
+    outputs:
+      parameters:
+      - name: return
+        valueFrom:
+          parameter: '{{steps.left.outputs.parameters.return}}'
+    steps:
+    - - name: note
+        arguments:
+          parameters:
+          - name: msg
+            value: '"left"'
+        templateRef:
+          name: cargo-athena-example-smoke-note-0-0-0
+          template: cargo-athena-example-smoke-note
+    - - name: left
+        arguments:
+          parameters:
+          - name: x
+            value: '{{inputs.parameters.cnt}}'
+        templateRef:
+          name: cargo-athena-example-smoke-left-0-0-0
+          template: cargo-athena-example-smoke-left
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-pipeline-steps-if-if1-arm1-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-pipeline-steps-if-if1-arm1
+  templates:
+  - name: cargo-athena-example-smoke-pipeline-steps-if-if1-arm1
+    inputs:
+      parameters:
+      - name: cnt
+    outputs:
+      parameters:
+      - name: return
+        valueFrom:
+          parameter: '{{steps.right.outputs.parameters.return}}'
+    steps:
+    - - name: right
+        arguments:
+          parameters:
+          - name: x
+            value: '{{inputs.parameters.cnt}}'
+        templateRef:
+          name: cargo-athena-example-smoke-right-0-0-0
+          template: cargo-athena-example-smoke-right
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: cargo-athena-example-smoke-right-0-0-0
+  labels:
+    cargo.athena/bin: smoke-steps-if
+    cargo.athena/channel: release
+    cargo.athena/pkg: cargo-athena-example-smoke
+    cargo.athena/tag: 0-0-0
+    cargo.athena/toolchain: 0.10.0
+    cargo.athena/version: 0.0.0
+spec:
+  entrypoint: cargo-athena-example-smoke-right
+  templates:
+  - name: cargo-athena-example-smoke-right
+    inputs:
+      parameters:
+      - name: x
+      artifacts:
+      - name: athena-dist
+        path: /athena/bin
+        s3:
+          endpoint: s3.amazonaws.com
+          bucket: athena-artifacts
+          region: us-east-1
+          key: cargo-athena-example-smoke/0-0-0/smoke-steps-if.tar.gz
+          accessKeySecret:
+            name: athena-s3
+            key: accessKey
+          secretKeySecret:
+            name: athena-s3
+            key: secretKey
+    outputs:
+      parameters:
+      - name: return
+        valueFrom:
+          path: /athena/result
+    container:
+      image: busybox:1.36-musl
+      command:
+      - /bin/sh
+      - -c
+      args:
+      - |
+        set -e
+        case "$(uname -m)" in
+          x86_64) __t=x86_64-unknown-linux-musl ;;
+          aarch64|arm64) __t=aarch64-unknown-linux-musl ;;
+          *) echo "athena: unsupported arch $(uname -m)" >&2; exit 1 ;;
+        esac
+        chmod +x /athena/bin/app-$__t
+        export CARGO_ATHENA_OUTPUT=/athena/result
+        exec /athena/bin/app-$__t "$@"
+      - --
+      - '{{inputs.parameters.x}}'
+      env:
+      - name: CARGO_ATHENA_TEMPLATE
+        value: cargo-athena-example-smoke-right
+      volumeMounts:
+      - name: athena-work
+        mountPath: /athena
+    volumes:
+    - name: athena-work
+      emptyDir: {}
+    serviceAccountName: default
+  volumeClaimTemplates:
+  - metadata:
+      name: cargo-athena-example-smoke-buildcache
+    spec:
+      accessModes:
+      - ReadWriteMany
+      resources:
+        requests:
+          storage: 10Gi
+      storageClassName: fast-ssd

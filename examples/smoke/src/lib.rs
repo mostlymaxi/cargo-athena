@@ -298,6 +298,24 @@ pub fn pipeline_if() {
     }
 }
 
+/// `if` inside `#[workflow(steps)]`: the arms are `steps:` too, so the
+/// statements in an arm run in order without a data dependency.
+#[workflow(steps)]
+pub fn pipeline_steps_if() {
+    let cnt = decide("hello".to_string());
+    if cnt > 0 {
+        note("one".to_string());
+        note("two".to_string());
+    }
+    let chosen = if cnt > 3 {
+        note("left".to_string());
+        left(cnt)
+    } else {
+        right(cnt)
+    };
+    note(chosen);
+}
+
 /// Nested template calls — a call in argument position and a call in a
 /// condition:
 ///

@@ -218,6 +218,56 @@ fn steps_mode_emits_sequential_steps_not_dag() {
     assert!(yaml.contains("{{steps.prep.outputs.parameters.return}}"));
 }
 
+#[workflow(steps)]
+fn seq_if(flag: i64) {
+    if flag > 0 {
+        sink("a".to_string());
+        sink("b".to_string());
+    }
+}
+
+#[test]
+fn steps_mode_applies_to_if_arms() {
+    let yaml = emit::<seq_if>();
+    let arm = yaml
+        .split("---")
+        .find(|d| {
+            d.contains(&format!(
+                "entrypoint: {}-if0-arm0\n",
+                <seq_if as Template>::ARGO_NAME
+            ))
+        })
+        .expect("if arm WorkflowTemplate");
+    assert!(arm.contains("steps:"), "expected steps body:\n{arm}");
+    assert!(!arm.contains("dag:"), "arm must not emit dag:\n{arm}");
+}
+
+#[workflow]
+fn empty_arms(flag: i64) {
+    if flag > 0 {
+    } else {
+        sink("a".to_string());
+    }
+    if flag > 1 {}
+}
+
+#[test]
+fn empty_if_arm_emits_no_task() {
+    let yaml = emit::<empty_arms>();
+    assert!(
+        !yaml.contains("dag: {}"),
+        "Argo rejects an empty dag:\n{yaml}"
+    );
+    assert!(!yaml.contains("arm0"), "{yaml}");
+    // the empty arm's condition still gates the else
+    assert!(
+        yaml.contains("when: '!(({{inputs.parameters.flag}} > 0))'"),
+        "{yaml}"
+    );
+    // only empty arms: no wrapper
+    assert!(!yaml.contains("-if1"), "{yaml}");
+}
+
 #[workflow]
 fn named() {
     let g = prep("a".to_string());

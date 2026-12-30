@@ -100,7 +100,7 @@ pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
         .to_compile_error()
         .into();
     }
-    let (nodes, output_task, synths) = match analyze_workflow(&func, &argo_name) {
+    let (nodes, output_task, synths) = match analyze_workflow(&func, &argo_name, steps_mode) {
         Ok(v) => v,
         Err(e) => return e.to_compile_error().into(),
     };

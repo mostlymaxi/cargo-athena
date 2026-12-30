@@ -290,6 +290,8 @@ pub(crate) struct SynthWf {
     nodes: Vec<Node>,
     callees: Vec<Path>,
     output: SynthOut,
+    /// Emit `steps:` instead of `dag:` (arms of a `steps` workflow).
+    steps: bool,
 }
 
 /// Single-segment identifiers *referenced* anywhere in `stmts` (call
@@ -541,19 +543,6 @@ pub(crate) fn synth_if(
                 return Err(syn::Error::new_spanned(body, FALLIBLE_RETURN_UNSUPPORTED));
             }
         }
-        let acallees = callee_paths(&anodes, &[]);
-        ctx.synth.push(SynthWf {
-            ident: arm_ident.clone(),
-            argo_name: arm_argo,
-            inputs: captures.clone(),
-            nodes: anodes,
-            callees: acallees,
-            output: match aout {
-                Some(t) if value => SynthOut::Terminal(t),
-                _ => SynthOut::None,
-            },
-        });
-
         // Gate j = !c0 && … && !c{j-1} && cj  (else arm: just the !c's).
         let mut gate: Option<WhenExpr> = None;
         let conj = |g: &mut Option<WhenExpr>, w: WhenExpr| {
@@ -573,6 +562,23 @@ pub(crate) fn synth_if(
         if let Some(c) = &arms[j].0 {
             conj(&mut gate, cond_to_when(c, &empty_bindings, &cap_inputs)?);
         }
+        // An empty arm has no task; its condition still gates the others.
+        if anodes.is_empty() {
+            continue;
+        }
+        let acallees = callee_paths(&anodes, &[]);
+        ctx.synth.push(SynthWf {
+            ident: arm_ident.clone(),
+            argo_name: arm_argo,
+            inputs: captures.clone(),
+            nodes: anodes,
+            callees: acallees,
+            output: match aout {
+                Some(t) if value => SynthOut::Terminal(t),
+                _ => SynthOut::None,
+            },
+            steps: ctx.steps,
+        });
         let task = format!("arm{j}");
         arm_tasks.push(task.clone());
         wrap_nodes.push(Node {
@@ -584,6 +590,12 @@ pub(crate) fn synth_if(
             fan: None,
             when: gate.as_ref().map(render_when),
         });
+    }
+
+    // Only empty arms: nothing to emit. A value-`if` never gets here, so
+    // no caller uses this name.
+    if wrap_nodes.is_empty() {
+        return Ok(String::new());
     }
 
     let wrap_callees = callee_paths(&wrap_nodes, &[]);
@@ -598,6 +610,7 @@ pub(crate) fn synth_if(
         } else {
             SynthOut::None
         },
+        steps: false,
     });
 
     // Parent calls the wrapper exactly like a returning sub-workflow.
@@ -631,12 +644,14 @@ pub(crate) struct SynthCtx {
     pub(crate) if_ctr: u32,
     pub(crate) parent_rust: String,
     pub(crate) parent_argo: String,
+    /// The top-level workflow is `#[workflow(steps)]`.
+    pub(crate) steps: bool,
 }
 pub(crate) fn emit_synth(s: &SynthWf) -> TokenStream2 {
     let ident = &s.ident;
     let argo = &s.argo_name;
     let inputs_slice = str_slice(&s.inputs);
-    let node_blocks: Vec<_> = s.nodes.iter().map(|n| node_tokens(n, false)).collect();
+    let node_blocks: Vec<_> = s.nodes.iter().map(|n| node_tokens(n, s.steps)).collect();
     let names = &s.inputs;
     let inputs_tokens = if names.is_empty() {
         quote! { ::core::option::Option::None }
@@ -656,7 +671,8 @@ pub(crate) fn emit_synth(s: &SynthWf) -> TokenStream2 {
     let outputs_tokens = match &s.output {
         SynthOut::None => quote! {},
         SynthOut::Terminal(t) => {
-            let refstr = format!("{{{{tasks.{t}.outputs.parameters.return}}}}");
+            let scope = if s.steps { "steps" } else { "tasks" };
+            let refstr = format!("{{{{{scope}.{t}.outputs.parameters.return}}}}");
             quote! {
                 outputs: ::core::option::Option::Some(
                     ::cargo_athena::api::Outputs {
@@ -700,6 +716,28 @@ pub(crate) fn emit_synth(s: &SynthWf) -> TokenStream2 {
             }
         }
     };
+    let (nodes_decl, nodes_field) = if s.steps {
+        (
+            quote! {
+                let mut __steps: ::std::vec::Vec<
+                    ::std::vec::Vec<::cargo_athena::api::DagTask>,
+                > = ::std::vec::Vec::new();
+            },
+            quote! { steps: __steps, },
+        )
+    } else {
+        (
+            quote! {
+                let mut __tasks: ::std::vec::Vec<
+                    ::cargo_athena::api::DagTask,
+                > = ::std::vec::Vec::new();
+            },
+            quote! {
+                dag: ::core::option::Option::Some(
+                    ::cargo_athena::api::DagTemplate { tasks: __tasks }),
+            },
+        )
+    };
     let callees = &s.callees;
     quote! {
         #[allow(non_camel_case_types)]
@@ -714,16 +752,13 @@ pub(crate) fn emit_synth(s: &SynthWf) -> TokenStream2 {
             fn build(_ctx: &::cargo_athena::BuildCtx)
                 -> ::cargo_athena::api::Template
             {
-                let mut __tasks: ::std::vec::Vec<
-                    ::cargo_athena::api::DagTask,
-                > = ::std::vec::Vec::new();
+                #nodes_decl
                 #( #node_blocks )*
                 ::cargo_athena::api::Template {
                     name: <Self as ::cargo_athena::Template>::ARGO_NAME
                         .to_string(),
                     inputs: #inputs_tokens,
-                    dag: ::core::option::Option::Some(
-                        ::cargo_athena::api::DagTemplate { tasks: __tasks }),
+                    #nodes_field
                     #outputs_tokens
                     ..::core::default::Default::default()
                 }
