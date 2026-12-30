@@ -41,9 +41,8 @@ The S3-compatible bucket holding both the binary tarball and every
 `load_artifact!` / `save_artifact!` object. Emitted into each container
 template as an Argo `s3{}` artifact source.
 
-The `cargo athena` CLI does not use `access_key_secret` /
-`secret_key_secret`. For its credentials, see
-[S3 credentials](cli.md#s3-credentials).
+The credentials here are for pods. The `cargo athena` CLI does not use
+them. For its credentials, see [S3 credentials](cli.md#s3-credentials).
 
 | Key | Meaning |
 |---|---|
@@ -52,12 +51,54 @@ The `cargo athena` CLI does not use `access_key_secret` /
 | `region` | S3 region. |
 | `insecure` | `true` for plain HTTP (e.g. local MinIO). |
 | `access_key_secret` / `secret_key_secret` | Kubernetes `{ name, key }` secret selectors for credentials. |
+| `use_sdk_creds` | `true` to use the cloud identity of the pod. See [OIDC and IAM roles](#oidc-and-iam-roles). |
+
+Set the two secrets or `use_sdk_creds`, not both.
 
 The binary tarball's object key is `{crate}/<tag>/{bin}.tar.gz`, where
 `<tag>` is the build-time [version tag](cli.md#versioning) - the kebab of
 your crate's semver on a clean release build (`1.2.3` -> `1-2-3`), or
 `dev-<slot>` for a dev build. So a new release (or a new dev slot) lands
 under its own key and never clobbers another version's binary.
+
+### OIDC and IAM roles
+
+With `use_sdk_creds`, pods use S3 without static keys:
+
+```toml
+[artifact_repository.s3]
+endpoint = "s3.amazonaws.com"
+bucket = "athena-artifacts"
+region = "us-east-1"
+use_sdk_creds = true
+
+[defaults]
+service_account = "athena"
+```
+
+On EKS with OIDC (IRSA), annotate this ServiceAccount with an IAM role
+that can read and write the bucket:
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: athena
+  namespace: argo
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/athena
+```
+
+A new ServiceAccount also needs the
+[Argo executor role](troubleshooting.md#pods-403-on-workflowtaskresults).
+If a container has its own `service_account`, annotate that
+ServiceAccount too.
+
+EKS Pod Identity and EC2 instance roles also work.
+
+For the IAM policy, and for clusters outside EKS, see
+[AWS S3 IRSA](https://argo-workflows.readthedocs.io/en/latest/configure-artifact-repository/#aws-s3-irsa)
+in the Argo documentation.
 
 ## `[bootstrap]`
 

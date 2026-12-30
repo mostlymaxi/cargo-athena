@@ -57,6 +57,23 @@ Do **not** put credentials in `athena.toml` (its
 Omit `access-key`/`secret-key` to use the runner's own credentials (see
 [S3 credentials](cli.md#s3-credentials)).
 
+### OIDC
+
+To publish to AWS without stored keys, get temporary credentials before
+the `athena-publish` step. Then omit `access-key` and `secret-key`:
+
+```yaml
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/athena-publish
+          aws-region: us-east-1
+      # then checkout and athena-publish, as in the quick start
+```
+
 ## Inputs
 
 | Input | Default | Notes |

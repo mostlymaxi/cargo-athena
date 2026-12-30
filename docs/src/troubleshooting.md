@@ -138,6 +138,18 @@ failing 403.
 Bind the executor role to the SA used by your pods (see the project's
 `scripts/deploy.sh` for the kubectl invocation we use in CI).
 
+### "artifact athena-dist failed to load: ... no EC2 IMDS role found"
+
+```
+artifact athena-dist failed to load: failed to create new S3 client:
+failed to refresh cached credentials, no EC2 IMDS role found
+```
+
+`use_sdk_creds` is `true`, but the pod has no cloud identity. Make sure
+that the ServiceAccount of the pod has an IAM role that can read and
+write the bucket. See
+[OIDC and IAM roles](configuration.md#oidc-and-iam-roles).
+
 ### "configmaps is forbidden: ... cannot create resource configmaps"
 
 ```
