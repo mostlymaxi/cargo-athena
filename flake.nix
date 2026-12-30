@@ -45,24 +45,24 @@
 
         # nixpkgs' argo-workflows lags (3.6); pin the upstream CLI binary
         # to the newest Argo the e2e matrix tests.
-        argoVersion = "v4.1.6";
+        argoVersion = "v4.1.8";
         argoAsset =
           {
             x86_64-linux = {
               os = "linux-amd64";
-              hash = "sha256-iF+IajONfnwP1KaBFSdw+1TfGEf4/FXq7XiNZhwDBOA=";
+              hash = "sha256-p5Mq3R0rW29wn7CsKVqXWaq4Ae/kIi/zz+U/+67n4o4=";
             };
             aarch64-linux = {
               os = "linux-arm64";
-              hash = "sha256-wRmWqVMpKI68xR5YMK001h7WhNUoAlGChZYwVZn5K/U=";
+              hash = "sha256-kKKoC7EWE1d+KpkrD4Gd6IZGVJ0m72+P/6D3L2SxzyY=";
             };
             x86_64-darwin = {
               os = "darwin-amd64";
-              hash = "sha256-/97MfFktPih4IQxY//dBLoC1TVqx0OJaFWwZ9ghLMFo=";
+              hash = "sha256-sB04PAh/HcB1iyhZOqWk05I1EooZI7kwL+21grnKal4=";
             };
             aarch64-darwin = {
               os = "darwin-arm64";
-              hash = "sha256-DJXFOsIuFfJGW7zbrf5i6W9A7M9wy9K5NG4hJmeOKeQ=";
+              hash = "sha256-X2rGVS7yOIcRhLuJU5yX7rQ4zjaKBQQFhVJGtg0ErBQ=";
             };
           }
           .${system};
