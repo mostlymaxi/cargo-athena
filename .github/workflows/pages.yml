@@ -31,6 +31,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: DeterminateSystems/nix-installer-action@v16
         with:
+          # Nix 3.25+ breaks the cache restore: nix-community/cache-nix-action#372
+          source-tag: v3.24.5
           # Trust the cachix substituter at the *system* nix.conf level
           # — flake `nixConfig` is ignored non-interactively (untrusted).
           extra-conf: |
