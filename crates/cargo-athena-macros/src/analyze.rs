@@ -1002,6 +1002,7 @@ pub(crate) fn analyze_stmts(
 pub(crate) fn analyze_workflow(
     func: &ItemFn,
     parent_argo: &str,
+    steps: bool,
 ) -> syn::Result<(Vec<Node>, Option<String>, Vec<SynthWf>)> {
     let inputs: std::collections::HashSet<String> =
         fn_args(func).iter().map(|(i, _)| i.to_string()).collect();
@@ -1011,6 +1012,7 @@ pub(crate) fn analyze_workflow(
         if_ctr: 0,
         parent_rust: func.sig.ident.to_string(),
         parent_argo: parent_argo.to_string(),
+        steps,
     };
     let (mut nodes, output_task) = analyze_stmts(
         &func.block.stmts,

@@ -14,6 +14,7 @@ const BIN_FIELDS: &str = env!("CARGO_BIN_EXE_smoke-fields");
 const BIN_FANOUT: &str = env!("CARGO_BIN_EXE_smoke-fanout");
 const BIN_FANOUT_IF: &str = env!("CARGO_BIN_EXE_smoke-fanout-if");
 const BIN_IF: &str = env!("CARGO_BIN_EXE_smoke-if");
+const BIN_STEPS_IF: &str = env!("CARGO_BIN_EXE_smoke-steps-if");
 const BIN_NESTED: &str = env!("CARGO_BIN_EXE_smoke-nested");
 const BIN_INJECT: &str = env!("CARGO_BIN_EXE_smoke-inject");
 const BIN_NS: &str = env!("CARGO_BIN_EXE_smoke-ns");
@@ -188,6 +189,12 @@ fn emit_pipeline_fanout_if() {
 #[test]
 fn emit_pipeline_if() {
     assert_golden("pipeline_if.yaml", &run_bin(BIN_IF, &[]));
+}
+
+/// `if` arms of a `#[workflow(steps)]` are `steps:`, not `dag:`.
+#[test]
+fn emit_pipeline_steps_if() {
+    assert_golden("pipeline_steps_if.yaml", &run_bin(BIN_STEPS_IF, &[]));
 }
 
 /// Nested-call lowering: a template call in argument position

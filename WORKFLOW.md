@@ -36,7 +36,7 @@ All are optional.
 | Arg | Effect |
 |---|---|
 | `name = "my-name"` | Override the Argo template name. Default `<crate>-<fn>` (kebab). Must be a DNS-1123 subdomain (lowercase alphanumeric / `-` / `.`); checked at compile time. |
-| `steps` | Emit an Argo `steps:` (sequential) template instead of the default data-dependency `dag:`. |
+| `steps` | Emit an Argo `steps:` (sequential) template instead of the default data-dependency `dag:`. Statements inside an `if` run in order too. |
 | `boundary_node_selector = { … }` | A `nodeSelector` constraint on pods whose immediate enclosing dag/steps is this template. Does NOT cascade through nested sub-workflows. Literal only. See [Node selector](#node-selector). |
 | `node_selector_if_root = { … }` | Default `nodeSelector` for every pod in the submitted run. **Root-only**. Values support `"lit" + arg` / `"lit" + arg.field` injection of the workflow's own arguments. |
 | `pod_labels_if_root = { "k" = "v", … }` | Labels on every pod in the submitted run. **Root-only**. Values support `"lit" + arg` injection of the workflow's own arguments. Same key and value rules as [`#[container(labels)]`](container.md). If a container sets the same key in its own `labels`, the container's value wins. |

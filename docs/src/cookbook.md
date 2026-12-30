@@ -180,7 +180,8 @@ Two ways:
    }
    ```
 
-   Same body, different shape on the wire.
+   Same body, different shape on the wire. Statements inside an `if`
+   run in order too.
 
 ## Share data between steps without a dependency
 

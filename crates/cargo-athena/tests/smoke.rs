@@ -218,6 +218,30 @@ fn steps_mode_emits_sequential_steps_not_dag() {
     assert!(yaml.contains("{{steps.prep.outputs.parameters.return}}"));
 }
 
+#[workflow(steps)]
+fn seq_if(flag: i64) {
+    if flag > 0 {
+        sink("a".to_string());
+        sink("b".to_string());
+    }
+}
+
+#[test]
+fn steps_mode_applies_to_if_arms() {
+    let yaml = emit::<seq_if>();
+    let arm = yaml
+        .split("---")
+        .find(|d| {
+            d.contains(&format!(
+                "entrypoint: {}-if0-arm0\n",
+                <seq_if as Template>::ARGO_NAME
+            ))
+        })
+        .expect("if arm WorkflowTemplate");
+    assert!(arm.contains("steps:"), "expected steps body:\n{arm}");
+    assert!(!arm.contains("dag:"), "arm must not emit dag:\n{arm}");
+}
+
 #[workflow]
 fn named() {
     let g = prep("a".to_string());
